@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calculator, AlertTriangle } from 'lucide-react';
+import { Calculator, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { formatPrice, getCurrencySymbol } from '../utils/format.js';
 
 export default function PositionCalculator({ data, externalEntry }) {
@@ -13,11 +13,9 @@ export default function PositionCalculator({ data, externalEntry }) {
   const [tp1, setTp1] = useState(data?.swingPlan?.tp1 || 0);
   const [tp2, setTp2] = useState(data?.swingPlan?.tp2 || 0);
 
-  // Sync defaults when stock changes
   useEffect(() => {
     if (!data) return;
     setCapital((prev) => {
-      // Switch sensible default only if crossing currency type
       if (currency === 'THB' && prev === 10000) return 100000;
       if (currency !== 'THB' && prev === 100000) return 10000;
       return prev;
@@ -28,7 +26,6 @@ export default function PositionCalculator({ data, externalEntry }) {
     setTp2(data.swingPlan?.tp2 || 0);
   }, [data?.quote?.symbol]);
 
-  // Allow 1-click injection from Next-Day Open or Buy Zone cards
   useEffect(() => {
     if (externalEntry && Number.isFinite(Number(externalEntry.price))) {
       setEntryPrice(Number(externalEntry.price));
@@ -50,10 +47,7 @@ export default function PositionCalculator({ data, externalEntry }) {
   const maxAffordableShares = entryNum > 0 ? capNum / entryNum : 0;
   const isCapitalCapped = rawShares > maxAffordableShares && maxAffordableShares > 0;
 
-  // Allow fractional shares for US stocks if whole shares < 1, otherwise round nicely
-  const effectiveShares = isInvalidSL
-    ? 0
-    : Math.min(rawShares, maxAffordableShares);
+  const effectiveShares = isInvalidSL ? 0 : Math.min(rawShares, maxAffordableShares);
   const displayShares =
     currency === 'THB'
       ? Math.floor(effectiveShares / 100) * 100 || Math.floor(effectiveShares)
@@ -69,51 +63,66 @@ export default function PositionCalculator({ data, externalEntry }) {
   const rr1 = riskPerShare > 0 && tp1Num > entryNum ? (tp1Num - entryNum) / riskPerShare : 0;
   const rr2 = riskPerShare > 0 && tp2Num > entryNum ? (tp2Num - entryNum) / riskPerShare : 0;
 
+  const applyEAPlan = () => {
+    if (!data?.ea?.trainedParams || !data?.quote?.price) return;
+    setEntryPrice(data.quote.price);
+    setStopLoss(data.ea.trainedParams.atrSlPrice);
+    setTp1(data.swingPlan?.tp1 || data.ea.trainedParams.atrTpPrice);
+    setTp2(data.ea.trainedParams.atrTpPrice);
+  };
+
   return (
     <div className="card">
       <div className="card-header">
         <div className="card-title">
           <Calculator size={18} color="#06b6d4" />
-          <span>คำนวณขนาดไม้และคุมความเสี่ยง (Position Sizing)</span>
+          <span>คำนวณจำนวนหุ้น &amp; คุมความเสี่ยง (Position Sizing)</span>
         </div>
         <span className="badge badge-cyan">สกุลเงิน {currency} ({sym})</span>
       </div>
 
       <div className="card-body">
         <div className="quick-fill-row">
-          <span style={{ fontSize: 11.5, color: 'var(--text-muted)', alignSelf: 'center', marginRight: 4 }}>
-            ดึงราคาเข้าซื้อด่วน:
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginRight: 4 }}>
+            ดึงราคาเข้าซื้ออัตโนมัติ:
           </span>
           <button
             className="btn btn-ghost"
-            style={{ padding: '4px 9px', fontSize: 11.5 }}
             onClick={() => data?.quote?.price && setEntryPrice(data.quote.price)}
           >
             ราคาปัจจุบัน ({formatPrice(data?.quote?.price, currency)})
           </button>
           <button
             className="btn btn-ghost"
-            style={{ padding: '4px 9px', fontSize: 11.5 }}
-            onClick={() => data?.swingPlan?.idealEntry && setEntryPrice(data.swingPlan.idealEntry)}
+            onClick={() => {
+              if (data?.swingPlan) {
+                setEntryPrice(data.swingPlan.idealEntry);
+                setStopLoss(data.swingPlan.stopLoss);
+                setTp1(data.swingPlan.tp1);
+                setTp2(data.swingPlan.tp2);
+              }
+            }}
           >
-            กลาง Buy Zone ({formatPrice(data?.swingPlan?.idealEntry, currency)})
+            ตาม Buy Zone ({formatPrice(data?.swingPlan?.idealEntry, currency)})
           </button>
           {data?.nextDayOpen?.estimatedOpen && (
             <button
               className="btn btn-amber"
-              style={{ padding: '4px 9px', fontSize: 11.5 }}
               onClick={() => setEntryPrice(data.nextDayOpen.estimatedOpen)}
             >
               ราคาเปิดวันถัดไป ({formatPrice(data.nextDayOpen.estimatedOpen, currency)})
+            </button>
+          )}
+          {data?.ea?.trainedParams && (
+            <button className="btn btn-primary" onClick={applyEAPlan}>
+              ใช้แผน ATR ของ EA (SL {formatPrice(data.ea.trainedParams.atrSlPrice, currency)})
             </button>
           )}
         </div>
 
         <div className="calc-grid">
           <div className="field">
-            <label>
-              <span>เงินทุนในพอร์ต ({sym})</span>
-            </label>
+            <label><span>เงินทุนทั้งหมดในพอร์ต ({sym})</span></label>
             <input
               type="number"
               className="mono"
@@ -126,8 +135,8 @@ export default function PositionCalculator({ data, externalEntry }) {
 
           <div className="field">
             <label>
-              <span>ยอมรับขาดทุนต่อไม้</span>
-              <strong className="mono" style={{ color: '#fbbf24' }}>
+              <span>ความเสี่ยงที่ยอมเสียได้ต่อไม้</span>
+              <strong className="mono" style={{ color: riskPct > 2.5 ? '#fb7185' : '#fbbf24' }}>
                 {riskPct}% ({formatPrice(targetMaxLoss, currency)})
               </strong>
             </label>
@@ -142,9 +151,7 @@ export default function PositionCalculator({ data, externalEntry }) {
           </div>
 
           <div className="field">
-            <label>
-              <span>ราคาเข้าซื้อ (Entry {sym})</span>
-            </label>
+            <label><span>ราคาเข้าซื้อ (Entry {sym})</span></label>
             <input
               type="number"
               className="mono"
@@ -155,9 +162,7 @@ export default function PositionCalculator({ data, externalEntry }) {
           </div>
 
           <div className="field">
-            <label>
-              <span>จุดตัดขาดทุน (Stop Loss {sym})</span>
-            </label>
+            <label><span>จุดตัดขาดทุน (Stop Loss {sym})</span></label>
             <input
               type="number"
               className="mono"
@@ -168,9 +173,7 @@ export default function PositionCalculator({ data, externalEntry }) {
           </div>
 
           <div className="field">
-            <label>
-              <span>เป้าทำกำไร 1 (TP1 {sym})</span>
-            </label>
+            <label><span>เป้าทำกำไร 1 (TP1 {sym})</span></label>
             <input
               type="number"
               className="mono"
@@ -181,9 +184,7 @@ export default function PositionCalculator({ data, externalEntry }) {
           </div>
 
           <div className="field">
-            <label>
-              <span>เป้าทำกำไร 2 (TP2 {sym})</span>
-            </label>
+            <label><span>เป้าทำกำไร 2 (TP2 {sym})</span></label>
             <input
               type="number"
               className="mono"
@@ -194,28 +195,48 @@ export default function PositionCalculator({ data, externalEntry }) {
           </div>
         </div>
 
-        {isInvalidSL && (
-          <div className="error-banner" style={{ marginTop: 12 }}>
+        {isInvalidSL ? (
+          <div className="error-banner" style={{ marginTop: 14 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <AlertTriangle size={16} />
-              <span>Stop Loss ต้องต่ำกว่าราคาเข้าซื้อ (Entry) จึงจะคำนวณจำนวนหุ้นได้</span>
+              <span>Stop Loss ต้องต่ำกว่าราคาเข้าซื้อ (Entry) จึงจะคำนวณขนาดไม้ได้</span>
             </span>
+          </div>
+        ) : (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '10px 13px',
+              borderRadius: 10,
+              background: rr1 >= 1.5 && riskPct <= 2.5 ? 'var(--emerald-soft)' : 'var(--amber-soft)',
+              border: `1px solid ${rr1 >= 1.5 && riskPct <= 2.5 ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.35)'}`,
+              fontSize: 12.5,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            {rr1 >= 1.5 && riskPct <= 2.5 ? (
+              <>
+                <CheckCircle2 size={16} color="#34d399" />
+                <span>แผนความเสี่ยงผ่านเกณฑ์มาตรฐาน (Risk ≤ 2.5% และ R:R 1:{rr1.toFixed(2)} คุ้มเสี่ยง)</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle size={16} color="#fbbf24" />
+                <span>
+                  {riskPct > 2.5
+                    ? 'คำเตือน: ความเสี่ยงต่อไม้เกิน 2.5% แนะนำลด Risk ให้อยู่ที่ 1–2% เพื่อรักษาวินัยพอร์ต'
+                    : `คำเตือน: ราคานี้ให้ R:R แค่ 1:${rr1.toFixed(2)} — ถ้ารอย่อเข้า Buy Zone จะได้ R:R คุ้มกว่ามาก`}
+                </span>
+              </>
+            )}
           </div>
         )}
 
         {isCapitalCapped && !isInvalidSL && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: '8px 11px',
-              borderRadius: 8,
-              background: 'var(--amber-soft)',
-              border: '1px solid rgba(245, 158, 11, 0.35)',
-              color: '#fde68a',
-              fontSize: 12,
-            }}
-          >
-            หมายเหตุ: ระยะ Stop Loss แคบมากจนจำนวนหุ้นที่คำนวณได้เกินวงเงินพอร์ต ระบบจึงปรับลดให้ไม่เกิน 100% ของเงินทุนที่มี
+          <div style={{ marginTop: 8, fontSize: 12, color: '#fde68a' }}>
+            * ระยะ SL แคบจนจำนวนหุ้นเกินงบ ระบบปรับลดให้ไม่เกิน 100% ของเงินทุนที่มี
           </div>
         )}
 
@@ -235,16 +256,12 @@ export default function PositionCalculator({ data, externalEntry }) {
             <div className="calc-out-val mono down">
               -{formatPrice(actualMaxLoss, currency)}
             </div>
-            <div className="calc-out-sub">
-              เสี่ยง {formatPrice(riskPerShare, currency)}/หุ้น
-            </div>
+            <div className="calc-out-sub">เสี่ยง {formatPrice(riskPerShare, currency)} / หุ้น</div>
           </div>
 
           <div className="calc-out-box">
             <div className="calc-out-label">กำไรคาดหวังที่ TP1</div>
-            <div className="calc-out-val mono up">
-              +{formatPrice(profitTp1, currency)}
-            </div>
+            <div className="calc-out-val mono up">+{formatPrice(profitTp1, currency)}</div>
             <div className="calc-out-sub">R:R = 1:{rr1.toFixed(2)}</div>
           </div>
 

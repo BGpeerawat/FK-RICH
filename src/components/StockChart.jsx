@@ -36,10 +36,10 @@ export default function StockChart({
   const lastCandleRef = useRef(null);
 
   const [hovered, setHovered] = useState(null);
+  const [latestBar, setLatestBar] = useState(null);
 
   const currency = data?.quote?.currency || 'USD';
 
-  // Initialize chart once
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -52,8 +52,8 @@ export default function StockChart({
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: 'rgba(32, 45, 72, 0.45)' },
-        horzLines: { color: 'rgba(32, 45, 72, 0.45)' },
+        vertLines: { color: 'rgba(30, 41, 59, 0.45)' },
+        horzLines: { color: 'rgba(30, 41, 59, 0.45)' },
       },
       crosshair: {
         mode: 0,
@@ -67,17 +67,17 @@ export default function StockChart({
         },
       },
       rightPriceScale: {
-        borderColor: '#202d48',
+        borderColor: '#1e293b',
         scaleMargins: { top: 0.08, bottom: 0.2 },
       },
       timeScale: {
-        borderColor: '#202d48',
+        borderColor: '#1e293b',
         timeVisible: true,
         secondsVisible: false,
-        rightOffset: 8,
+        rightOffset: 10,
       },
       width: el.clientWidth,
-      height: el.clientHeight || 465,
+      height: el.clientHeight || 485,
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
@@ -165,7 +165,6 @@ export default function StockChart({
     };
   }, []);
 
-  // Update candle + volume + EMA data
   useEffect(() => {
     const candleSeries = candleSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
@@ -186,26 +185,28 @@ export default function StockChart({
       cleanCandles.map((c) => ({
         time: c.time,
         value: c.volume || 0,
-        color: c.close >= c.open ? 'rgba(16, 185, 129, 0.28)' : 'rgba(244, 63, 94, 0.28)',
+        color: c.close >= c.open ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.25)',
       }))
     );
 
-    lastCandleRef.current = cleanCandles[cleanCandles.length - 1]
+    const last = cleanCandles[cleanCandles.length - 1]
       ? { ...cleanCandles[cleanCandles.length - 1] }
       : null;
+    lastCandleRef.current = last;
+    setLatestBar(last);
+    setHovered(null);
 
     const showEma = overlays?.ema;
     ema20Ref.current?.setData(showEma ? dedupeByTime(data.emaSeries?.ema20) : []);
     ema50Ref.current?.setData(showEma ? dedupeByTime(data.emaSeries?.ema50) : []);
     ema200Ref.current?.setData(showEma ? dedupeByTime(data.emaSeries?.ema200) : []);
 
-    // Show clean recent window
     const ts = chartRef.current?.timeScale();
     if (ts) {
-      if (cleanCandles.length > 110) {
+      if (cleanCandles.length > 120) {
         ts.setVisibleLogicalRange({
-          from: cleanCandles.length - 105,
-          to: cleanCandles.length + 6,
+          from: cleanCandles.length - 110,
+          to: cleanCandles.length + 8,
         });
       } else {
         ts.fitContent();
@@ -213,12 +214,11 @@ export default function StockChart({
     }
   }, [data?.candles, data?.emaSeries, overlays?.ema]);
 
-  // Draw Price Lines (Buy Zone, TP, SL, Next-Day Open, S/R)
+  // Crisp non-overlapping Price Lines
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series || !data) return;
 
-    // Clear old lines
     for (const line of priceLinesRef.current) {
       try {
         series.removePriceLine(line);
@@ -241,57 +241,21 @@ export default function StockChart({
     if (overlays?.signals) {
       if (mode === 'swing' && data.swingPlan) {
         const sp = data.swingPlan;
-        addLine({
-          price: sp.tp2,
-          color: '#818cf8',
-          lineWidth: 1,
-          lineStyle: LineStyle.Dashed,
-          title: `TP2 (${sp.rr2}R)`,
-        });
-        addLine({
-          price: sp.tp1,
-          color: '#06b6d4',
-          lineWidth: 2,
-          lineStyle: LineStyle.Dashed,
-          title: `TP1 (${sp.rr1}R)`,
-        });
-        addLine({
-          price: sp.buyHigh,
-          color: '#10b981',
-          lineWidth: 2,
-          lineStyle: LineStyle.Solid,
-          title: 'BUY ZONE HIGH',
-        });
-        addLine({
-          price: sp.buyLow,
-          color: '#34d399',
-          lineWidth: 1,
-          lineStyle: LineStyle.Dashed,
-          title: 'BUY ZONE LOW',
-        });
-        addLine({
-          price: sp.stopLoss,
-          color: '#f43f5e',
-          lineWidth: 2,
-          lineStyle: LineStyle.Dashed,
-          title: 'STOP LOSS',
-        });
+        addLine({ price: sp.tp2, color: '#818cf8', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'TP2' });
+        addLine({ price: sp.tp1, color: '#06b6d4', lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'TP1' });
+        addLine({ price: sp.buyHigh, color: '#10b981', lineWidth: 2, lineStyle: LineStyle.Solid, title: 'BUY' });
+        addLine({ price: sp.buyLow, color: '#34d399', lineWidth: 1, lineStyle: LineStyle.Dashed, title: 'BUY LOW' });
+        addLine({ price: sp.stopLoss, color: '#f43f5e', lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'SL' });
       } else if (mode === 'dca' && data.dcaPlan) {
         const dp = data.dcaPlan;
-        addLine({
-          price: dp.longTermTarget,
-          color: '#06b6d4',
-          lineWidth: 2,
-          lineStyle: LineStyle.Dashed,
-          title: 'DCA TARGET',
-        });
+        addLine({ price: dp.longTermTarget, color: '#06b6d4', lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'TARGET' });
         dp.tranches.forEach((tr) => {
           addLine({
             price: tr.price,
             color: tr.step === 1 ? '#34d399' : tr.step === 2 ? '#10b981' : '#059669',
             lineWidth: tr.step === 1 ? 2 : 1,
             lineStyle: tr.step === 1 ? LineStyle.Solid : LineStyle.Dashed,
-            title: `DCA ไม้ ${tr.step} (${tr.weightPct}%)`,
+            title: `DCA ${tr.step}`,
           });
         });
       }
@@ -303,7 +267,7 @@ export default function StockChart({
         color: '#fbbf24',
         lineWidth: 2,
         lineStyle: LineStyle.Dotted,
-        title: `EST OPEN (${data.nextDayOpen.expectedGapPct >= 0 ? '+' : ''}${data.nextDayOpen.expectedGapPct}%)`,
+        title: 'NEXT OPEN',
       });
     }
 
@@ -329,7 +293,6 @@ export default function StockChart({
     }
   }, [data, mode, overlays?.signals, overlays?.nextOpen, overlays?.sr]);
 
-  // Apply real-time Finnhub tick update directly onto the last candle
   useEffect(() => {
     if (!liveTick || !candleSeriesRef.current || !lastCandleRef.current) return;
     if (liveTick.symbol !== data?.quote?.symbol) return;
@@ -343,6 +306,7 @@ export default function StockChart({
       low: Math.min(lastCandleRef.current.low, price),
     };
     lastCandleRef.current = updated;
+    setLatestBar(updated);
     try {
       candleSeriesRef.current.update({
         time: updated.time,
@@ -352,11 +316,11 @@ export default function StockChart({
         close: updated.close,
       });
     } catch {
-      // ignore out-of-order tick
+      // ignore
     }
   }, [liveTick, data?.quote?.symbol]);
 
-  const activeBar = hovered || lastCandleRef.current;
+  const activeBar = hovered || latestBar;
 
   return (
     <div>
@@ -372,10 +336,10 @@ export default function StockChart({
             )}
           </>
         ) : (
-          <span>เลื่อนเมาส์บนกราฟเพื่อดูราคาแท่งเทียน</span>
+          <span>เลื่อนเมาส์บนกราฟเพื่อดูรายละเอียดแท่งเทียน</span>
         )}
         {overlays?.ema && (
-          <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 10 }}>
+          <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
             <span style={{ color: '#38bdf8' }}>EMA20</span>
             <span style={{ color: '#f59e0b' }}>EMA50</span>
             <span style={{ color: '#a78bfa' }}>EMA200</span>

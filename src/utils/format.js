@@ -55,11 +55,14 @@ export function formatThaiTime(isoOrEpoch) {
 
 export function mapToTradingViewSymbol(symbol, exchange = '') {
   const s = String(symbol || 'MU').trim().toUpperCase();
+  if (s === 'GC=F') return 'OANDA:XAUUSD';
+  if (s === 'SI=F') return 'OANDA:XAGUSD';
+  if (s.endsWith('=X')) return `FX:${s.replace(/=X$/, '')}`;
   if (s.endsWith('.BK')) {
     return `SET:${s.replace(/\.BK$/, '')}`;
   }
   if (s.endsWith('-USD')) {
-    return `COINBASE:${s.replace(/-USD$/, 'USD')}`;
+    return `BINANCE:${s.replace(/-USD$/, 'USDT')}`;
   }
   const ex = String(exchange || '').toUpperCase();
   if (ex.includes('NMS') || ex.includes('NGM') || ex.includes('NCM') || ex.includes('NAS')) {

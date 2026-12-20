@@ -9,7 +9,7 @@ export const TIMEFRAME_MAP = {
   '5m': { interval: '5m', range: '1mo', ttlMs: 15_000, isIntraday: true },
   '15m': { interval: '15m', range: '1mo', ttlMs: 20_000, isIntraday: true },
   '1h': { interval: '60m', range: '3mo', ttlMs: 30_000, isIntraday: true },
-  '1d': { interval: '1d', range: '1y', ttlMs: 30_000, isIntraday: false },
+  '1d': { interval: '1d', range: '5y', ttlMs: 30_000, isIntraday: false },
   '1wk': { interval: '1wk', range: '5y', ttlMs: 60_000, isIntraday: false },
 };
 

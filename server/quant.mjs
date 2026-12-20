@@ -1,4 +1,5 @@
 // Quantitative Technical Indicators, Buy/TP/SL Plans, and Next-Day Market Open Estimator
+import { trainAlphaEA } from './ea-engine.mjs';
 
 export function roundPrice(val) {
   if (!Number.isFinite(val)) return 0;
@@ -494,6 +495,7 @@ export function analyzeStock({
   meta,
   extendedHours,
   timeframe,
+  riskProfile = 'balanced',
 }) {
   const dailyCloses = dailyCandles.map((c) => c.close);
   const dailyVolumes = dailyCandles.map((c) => c.volume);
@@ -544,13 +546,14 @@ export function analyzeStock({
   const latestVol = lastDaily?.volume ?? 0;
   const rvol = avgVol20 > 0 ? latestVol / avgVol20 : 1;
 
-  // 52-week High / Low
+  // 52-week High / Low (use last ~252 trading sessions)
+  const lastYearDaily = dailyCandles.slice(-252);
   const high52w = Number.isFinite(meta?.fiftyTwoWeekHigh)
     ? Number(meta.fiftyTwoWeekHigh)
-    : Math.max(...dailyCandles.map((c) => c.high));
+    : Math.max(...lastYearDaily.map((c) => c.high));
   const low52w = Number.isFinite(meta?.fiftyTwoWeekLow)
     ? Number(meta.fiftyTwoWeekLow)
-    : Math.min(...dailyCandles.map((c) => c.low));
+    : Math.min(...lastYearDaily.map((c) => c.low));
   const drawdownFrom52wHighPct = high52w > 0 ? ((livePrice - high52w) / high52w) * 100 : 0;
 
   // Chart-timeframe EMA overlays for plotting directly on active chart
@@ -861,6 +864,9 @@ export function analyzeStock({
     invalidationLevel: roundPrice(Math.max(0.01, t3Price * 0.88)),
   };
 
+  // --- Alpha-EA Walk-Forward ML + Parameter Training ---
+  const ea = trainAlphaEA(dailyCandles, riskProfile);
+
   // --- Next-Day Market Open Price Estimator ---
   const nextDayOpen = estimateNextDayOpen({
     dailyCandles,
@@ -947,6 +953,7 @@ export function analyzeStock({
       distToR1Pct: round2(distToR1Pct),
     },
     dcaPlan,
+    ea,
     nextDayOpen,
     candles: chartCandles,
     emaSeries,

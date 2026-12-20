@@ -1,18 +1,20 @@
-# StockSignal Pro
+# StockSignal Pro — Alpha-EA Edition
 
-เว็บแอปแดชบอร์ดวิเคราะห์หุ้นเรียลไทม์ พร้อมกราฟแท่งเทียน, โซนเข้าซื้อ (Buy Zone) / จุดทำกำไร (TP1–TP2) / จุดตัดขาดทุน (Stop Loss), โหมด DCA 3 ไม้, ตัวคำนวณขนาดไม้ (Position Sizing) และ **ตัวคาดการณ์ราคาตลาดเปิดวันถัดไป (Next-Day Open Estimator)**
+เว็บแอปแดชบอร์ดวิเคราะห์หุ้น ทองคำ และคริปโตแบบครบวงจร พร้อมระบบ **เทรน EA แบบ Walk-Forward Machine Learning (Zero Lookahead)**, Backtest Out-of-Sample จริง, กราฟแท่งเทียนสด, โซนเข้าซื้อ/TP/SL, โหมด DCA 3 ไม้, คำนวณราคาเปิดวันถัดไป และส่งออกโค้ดบอท **MetaTrader 5 (`.mq5`)** + **TradingView Pine Script v5** ได้ในคลิกเดียว
 
 ## ฟีเจอร์หลัก
-- **กราฟเทรดสด 2 โหมด:** TradingView Lightweight Charts (วาดเส้น Buy Zone, TP, SL, Est. Open, EMA 20/50/200 และแนวรับ–แนวต้านทับกราฟ) + แท็บกราฟ TradingView ตัวเต็ม
-- **คาดการณ์ราคาตลาดเปิดวันถัดไป (Next-Day Open Estimator):** คำนวณจากราคา Pre-Market / After-Hours สด (ถ้ามี) ผสมโมเดลสถิติ Gap ข้ามคืนย้อนหลัง 120 วัน, แรงปิดตลาด (CLV) และกรอบความน่าจะเป็น ±1σ
-- **2 สไตล์การลงทุน:** สลับได้ระหว่าง **Swing Trade** และ **DCA ถือยาว (แบ่งซื้อ 3 ไม้ 30% / 30% / 40%)**
-- **เครื่องคำนวณขนาดไม้ (Position Sizing):** กำหนดเงินทุนและ % ความเสี่ยงที่รับได้ต่อไม้ คำนวณจำนวนหุ้น, ขาดทุนสูงสุด และ Risk/Reward Ratio อัตโนมัติ
-- **รองรับทั้งหุ้นอเมริกาและหุ้นไทย (SET `.BK`):** เช่น `MU`, `NVDA`, `AAPL`, `PTT.BK`, `ADVANC.BK`, `DELTA.BK`
-- **รองรับ Finnhub WebSocket (ทางเลือก):** ใส่ Free API Key ในหน้าตั้งค่าเพื่อดูราคาหุ้น US อัปเดตสดรายวินาที
+- **Alpha-EA Pro (Walk-Forward ML + 360-Config Strategy Optimizer):**
+  - เทรนบนข้อมูลย้อนหลัง 5 ปี โดยแบ่งสัดส่วน 65% เทรน / 35% ทดสอบจริง (Out-of-Sample) แบบหักค่าคอมมิชชันและ Slippage (0.20%/รอบ)
+  - โมเดล Machine Learning (Recency-Weighted L2 Logistic Regression รีเทรนทุกไตรมาส) คาดการณ์โอกาสปรับขึ้นใน 5 วัน พร้อมแสดงปัจจัยขับเคลื่อน 5 อันดับแรก
+  - แข่งขัน 3 กลยุทธ์หลักอัตโนมัติ: `Trend Rider (Chandelier Trailing)`, `Pullback Sniper` และ `Adaptive Regime Hybrid`
+  - กราฟ Equity Curve เทียบ EA vs Buy & Hold + ตารางประวัติไม้เทรดจริง + เลือกโหมดความเสี่ยง (`ปลอดภัย` / `สมดุล` / `ลุยเทรนด์`)
+- **Export บอทใช้งานจริงใน 1 คลิก:**
+  - ดาวน์โหลดไฟล์ **MetaTrader 5 Expert Advisor (`.mq5`)** พร้อมพารามิเตอร์ที่เทรนชนะและระบบ ATR Trailing Stop + Dynamic Lot Sizing
+  - คัดลอก/ดาวน์โหลด **TradingView Pine Script v5 (`.pine`)** ไปแปะรันใน Strategy Tester ได้ทันที
+- **คาดการณ์ราคาตลาดเปิดวันถัดไป (Next-Day Open Estimator):** ผสมราคา Pre-Market / After-Hours สด + สถิติ Gap ข้ามคืน 120 วัน + แรงปิดตลาด CLV + กรอบความน่าจะเป็น ±1σ
+- **กราฟเทรดสด & หน้าจออ่านง่าย 4 แท็บ:** สลับได้ระหว่างกราฟวิเคราะห์ (Lightweight Charts) และ TradingView ตัวเต็ม รองรับ US (`MU`, `NVDA`, `AAPL`), หุ้นไทย (`PTT.BK`, `DELTA.BK`), ทองคำ (`GC=F`) และคริปโต (`BTC-USD`)
 
 ## วิธีติดตั้งและรันใช้งาน
-
-> ต้องมี [Node.js](https://nodejs.org/) เวอร์ชัน 18 ขึ้นไป
 
 ```bash
 npm install
@@ -20,12 +22,6 @@ npm run build
 npm start
 ```
 
-จากนั้นเปิดเบราว์เซอร์ไปที่ `http://localhost:3456` (บน Windows สามารถดับเบิลคลิก `start-app.bat` ได้เลย)
+เปิดใช้งานที่ `http://localhost:3456` (หรือ Deploy ขึ้น Vercel ได้ทันทีผ่าน `vercel.json` + `/api/*.js`)
 
-## ทดสอบ Quant Engine
-
-```bash
-npm run test:engine
-```
-
-> **หมายเหตุ:** ข้อมูลและสัญญาณทั้งหมดคำนวณจากข้อมูลตลาดและสถิติเชิงปริมาณเพื่อช่วยวางแผนและบริหารความเสี่ยงเท่านั้น ไม่ใช่คำแนะนำการลงทุนหรือการรับประกันผลตอบแทน
+> **คำเตือน:** ข้อมูล การเทรน EA และผล Backtest เป็นเครื่องมือเชิงปริมาณเพื่อช่วยวางแผนและคุมความเสี่ยงเท่านั้น ผลตอบแทนในอดีตไม่การันตีอนาคต และไม่ใช่คำแนะนำการลงทุน

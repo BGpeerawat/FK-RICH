@@ -79,8 +79,13 @@ export async function handleAnalyze(req, res) {
     const symbol = String(query.symbol || 'MU').trim().toUpperCase();
     const tf = TIMEFRAME_MAP[query.tf] ? String(query.tf) : '1d';
     const tfCfg = TIMEFRAME_MAP[tf];
+    const riskProfile = ['balanced', 'aggressive', 'conservative'].includes(query.profile)
+      ? String(query.profile)
+      : 'balanced';
 
-    const dailyPromise = fetchChartRaw(symbol, '1d', '1y', false, 25_000);
+    const dailyPromise = fetchChartRaw(symbol, '1d', '5y', false, 25_000).catch(() =>
+      fetchChartRaw(symbol, '1d', '1y', false, 25_000)
+    );
     const chartPromise =
       tf === '1d'
         ? dailyPromise
@@ -109,6 +114,7 @@ export async function handleAnalyze(req, res) {
       meta: extData?.meta || chartData.meta || dailyData.meta,
       extendedHours,
       timeframe: tf,
+      riskProfile,
     });
 
     res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
