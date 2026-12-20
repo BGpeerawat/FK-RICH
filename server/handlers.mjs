@@ -6,6 +6,7 @@ import {
   fetchQuickQuote,
 } from './yahoo.mjs';
 import { analyzeStock } from './quant.mjs';
+import { getMT5State, sendMT5Command } from './mt5-bridge.mjs';
 
 function applyCors(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -127,4 +128,26 @@ export async function handleAnalyze(req, res) {
     const status = msg.includes('ไม่พบ') || msg.includes('404') ? 404 : 502;
     res.status(status).json({ error: msg });
   }
+}
+
+export async function handleMT5(req, res) {
+  if (applyCors(req, res)) return;
+  if (req.method === 'GET') {
+    const state = getMT5State();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(state);
+  }
+  if (req.method === 'POST') {
+    try {
+      let body = req.body;
+      if (typeof body === 'string') {
+        body = JSON.parse(body || '{}');
+      }
+      const outcome = await sendMT5Command(body || {});
+      return res.status(outcome.status || (outcome.ok ? 200 : 400)).json(outcome);
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err?.message || 'คำสั่งไม่ถูกต้อง' });
+    }
+  }
+  return res.status(405).json({ error: 'Method not allowed' });
 }

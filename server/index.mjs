@@ -7,6 +7,7 @@ import {
   handleSearch,
   handleWatchlist,
   handleAnalyze,
+  handleMT5,
 } from './handlers.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,6 +24,7 @@ app.get('/api/health', handleHealth);
 app.get('/api/search', handleSearch);
 app.get('/api/watchlist', handleWatchlist);
 app.get('/api/analyze', handleAnalyze);
+app.all('/api/mt5', handleMT5);
 
 // Serve built React app in production
 if (fs.existsSync(DIST_DIR)) {

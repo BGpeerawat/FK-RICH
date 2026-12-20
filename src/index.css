@@ -1011,17 +1011,21 @@ input {
 }
 
 .field input[type='number'],
-.field input[type='text'] {
+.field input[type='text'],
+.mt5-select {
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: 9px;
   padding: 9px 12px;
   font-size: 14px;
+  color: var(--text-primary);
   outline: none;
   transition: border-color 0.14s;
+  width: 100%;
 }
 
-.field input:focus { border-color: var(--cyan); }
+.field input:focus,
+.mt5-select:focus { border-color: var(--cyan); }
 .field input[type='range'] { width: 100%; accent-color: var(--emerald); }
 
 .quick-fill-row {

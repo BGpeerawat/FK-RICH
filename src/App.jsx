@@ -12,6 +12,7 @@ import {
   Sunrise,
   Calculator,
   ArrowRight,
+  PlugZap,
 } from 'lucide-react';
 import StockChart from './components/StockChart.jsx';
 import TradingViewWidget from './components/TradingViewWidget.jsx';
@@ -19,6 +20,7 @@ import NextDayOpenCard from './components/NextDayOpenCard.jsx';
 import SignalPlanPanel from './components/SignalPlanPanel.jsx';
 import PositionCalculator from './components/PositionCalculator.jsx';
 import EADashboardTab from './components/EADashboardTab.jsx';
+import MT5BridgeTab from './components/MT5BridgeTab.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import {
   formatPrice,
@@ -92,6 +94,26 @@ export default function App() {
 
   // External price injection into Position Calculator
   const [calcExternalEntry, setCalcExternalEntry] = useState(null);
+
+  // Live MT5 Bridge status
+  const [mt5State, setMt5State] = useState(null);
+  const loadMT5State = useCallback(async () => {
+    try {
+      const res = await fetch('/api/mt5');
+      if (res.ok) {
+        const json = await res.json();
+        setMt5State(json);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMT5State();
+    const id = setInterval(loadMT5State, 4000);
+    return () => clearInterval(id);
+  }, [loadMT5State]);
 
   const loadAnalysis = useCallback(async (targetSymbol, targetTf, targetProfile, silent = false) => {
     if (silent) setRefreshing(true);
@@ -325,6 +347,19 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
+          <button
+            className={`badge ${mt5State?.connected ? 'badge-live' : 'badge-muted'}`}
+            style={{ cursor: 'pointer', padding: '5px 11px' }}
+            onClick={() => setActiveTab('mt5')}
+            title="เปิดหน้าเชื่อมต่อ MetaTrader 5 สด"
+          >
+            {mt5State?.connected ? <span className="live-dot" /> : <PlugZap size={12} />}
+            <span className="mono">
+              {mt5State?.connected
+                ? `MT5: ${Number(mt5State.account?.equity || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} ${mt5State.currency || 'USD'}`
+                : 'เชื่อม MT5'}
+            </span>
+          </button>
           {wsConnected && (
             <span className="badge badge-live">
               <Wifi size={12} />
@@ -594,6 +629,16 @@ export default function App() {
                   <Calculator size={16} color="#a78bfa" />
                   <span>คำนวณเงิน (Risk Calc)</span>
                 </button>
+                <button
+                  className={`main-tab-btn ${activeTab === 'mt5' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('mt5')}
+                >
+                  <PlugZap size={16} color={mt5State?.connected ? '#34d399' : '#fbbf24'} />
+                  <span>เชื่อม MT5 สด</span>
+                  {mt5State?.connected && (
+                    <span className="live-dot" />
+                  )}
+                </button>
               </nav>
 
               {/* Active Tab Content */}
@@ -734,6 +779,14 @@ export default function App() {
                 <PositionCalculator
                   data={data}
                   externalEntry={calcExternalEntry}
+                />
+              )}
+
+              {activeTab === 'mt5' && (
+                <MT5BridgeTab
+                  data={data}
+                  mt5State={mt5State}
+                  onRefreshMT5={loadMT5State}
                 />
               )}
 
