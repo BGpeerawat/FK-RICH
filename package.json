@@ -1,0 +1,22 @@
+{
+  "name": "stock-signal-pro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time Stock Signal, Buy/TP/SL Analyzer & Next-Day Open Price Estimator",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server/index.mjs",
+    "test:engine": "node server/test-engine.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "lightweight-charts": "^5.0.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "^0.25.2"
+  }
+}
